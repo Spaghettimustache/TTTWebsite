@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>True Triple Toilets</title>
-<meta name="claude:search" content="Website for True Triple Toilets (TTT), a clan styled as a cult in the VR game Monkrot. Visitors read how the clan began, its goal of dominating Roulette, the three steps to join with a TTT name tag maker, and the roster of members and roles with portraits of the leader, officer and pope. Clean Apple-style product page with green headings, golden toilet and golden monkey artwork, promo tiles and a dark mode.">
+<meta name="claude:search" content="Website for True Triple Toilets (TTT), a clan styled as a cult in the VR game Monkrot. Visitors read how the clan began, its goal of dominating Roulette, the three steps to join with a TTT name tag maker, and the roster of members and roles with portraits of the leader, officer and pope. Clean Apple-style product page where every picture glides and zooms into view as you scroll, with green headings, golden toilet and golden monkey artwork, promo tiles and a dark mode.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -122,6 +122,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 footer nav{all:unset;display:flex;flex-wrap:wrap;gap:4px 20px}
 footer a{text-decoration:none;color:var(--ink)}footer a:hover{text-decoration:underline}
 
+/* image reveal */
+.rv{opacity:0;transform:translateY(48px) scale(.96);transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1)}
+.rv i,.rv img{transform:scale(1.15);transition:transform 1.8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.rv.in i,.rv.in img{transform:scale(1)}
+a:hover>.rv.in i,.rv.in:hover i,.lead.rv.in:hover img{transform:scale(1.05)}
 @media(max-width:640px){nav .cta{display:none}.tile{min-height:500px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -269,6 +275,18 @@ footer a{text-decoration:none;color:var(--ink)}footer a:hover{text-decoration:un
   es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id)); });
  }, {rootMargin: '-45% 0px -50% 0px'});
  ['about', 'roulette', 'how', 'members'].forEach(id => spy.observe(document.getElementById(id)));
+ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+  const reveal = new IntersectionObserver(es => es.forEach(e => {
+   if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
+  }), {threshold: .12, rootMargin: '0px 0px -6% 0px'});
+  document.querySelectorAll('.pic, .lead').forEach(el => {
+   const sibs = [...el.parentElement.parentElement.children];
+   const i = el.classList.contains('lead') ? [...el.parentElement.children].indexOf(el) : el.closest('.tile') ? sibs.indexOf(el.closest('.tile')) : 0;
+   el.style.transitionDelay = (i % 3) * 120 + 'ms';
+   el.classList.add('rv');
+   reveal.observe(el);
+  });
+ }
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
