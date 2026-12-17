@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>True Triple Toilets</title>
-<meta name="claude:search" content="Website for True Triple Toilets (TTT), a clan styled as a cult in the VR game Monkrot. Visitors read how the clan began, its goal of dominating Roulette, the three steps to join with a TTT name tag maker, and the roster of members and roles. Clean Apple-style product page with green headings, golden toilet and golden monkey artwork, promo tiles and a dark mode.">
+<meta name="claude:search" content="Website for True Triple Toilets (TTT), a clan styled as a cult in the VR game Monkrot. Visitors read how the clan began, its goal of dominating Roulette, the three steps to join with a TTT name tag maker, and the roster of members and roles with portraits of the leader, officer and pope. Clean Apple-style product page with green headings, golden toilet and golden monkey artwork, promo tiles and a dark mode.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -106,6 +106,14 @@ a:hover>.pic i,.pic:hover i{transform:scale(1.04)}
 .mem small{display:block;font-size:14px;color:var(--mute)}
 .mem.top small{color:var(--goldink);font-weight:600}
 .mem strong{display:block;font-size:20px;color:var(--g);letter-spacing:-.01em;overflow-wrap:anywhere}
+.leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.lead{margin:0;background:var(--goldbg);border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.lead .ph{aspect-ratio:4/5;overflow:hidden;background:#120c04}
+.lead img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.lead:hover img{transform:scale(1.04)}
+.lead figcaption{padding:18px 22px 22px}
+.lead small{display:block;font-size:14px;font-weight:600;color:var(--goldink)}
+.lead strong{display:block;font-size:24px;color:var(--g);letter-spacing:-.015em;overflow-wrap:anywhere}
 .subh{font-size:21px;margin:clamp(28px,4vw,44px) 0 16px;text-align:center}
 
 /* footer */
@@ -218,7 +226,7 @@ footer a{text-decoration:none;color:var(--ink)}footer a:hover{text-decoration:un
     <p>Meet the Holy TTT.</p>
    </div>
    <div class="pic banner" role="img" aria-label="Three golden monkeys glowing in the clouds"><i class="gold-i"></i></div>
-   <div class="roster" id="leaders"></div>
+   <div class="leads" id="leaders"></div>
    <h3 class="subh">Members</h3>
    <div class="roster" id="crew"></div>
   </div>
@@ -237,12 +245,13 @@ footer a{text-decoration:none;color:var(--ink)}footer a:hover{text-decoration:un
  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const card = (m, top) => `<div class="mem${top ? ' top' : ''}"><div class="av" aria-hidden="true">${esc(m.name.replace(/^TTT/, '')[0])}</div><div><small>${esc(m.role)}</small><strong>${esc(m.name)}</strong></div></div>`;
  const leaders = [
-  {role: 'Owner', name: 'TTTLeader'},
-  {role: 'Leading Officer', name: 'TTTOfficer'},
-  {role: 'The Holy TTT Pope', name: 'TTTPope'}
+  {role: 'Owner', name: 'TTTLeader', pic: 'images/leader.jpg', w: 800, h: 1000, alt: 'A golden TTT monkey king on a throne, wearing a crown and a fur cape, with monkeys polishing his feet'},
+  {role: 'Leading Officer', name: 'TTTOfficer', pic: 'images/officer.jpg', w: 800, h: 877, alt: 'A golden TTT monkey commander in a black uniform, on the phone at a desk signing a mission directive'},
+  {role: 'The Holy TTT Pope', name: 'TTTPope', pic: 'images/pope.jpg', w: 800, h: 1000, alt: 'A golden TTT monkey pope in white and gold robes holding a jewelled cross, with kneeling monkeys'}
  ];
+ const lead = m => `<figure class="lead"><div class="ph"><img src="${esc(m.pic)}" width="${m.w}" height="${m.h}" alt="${esc(m.alt)}" loading="lazy" decoding="async"></div><figcaption><small>${esc(m.role)}</small><strong>${esc(m.name)}</strong></figcaption></figure>`;
  const crew = ['TTTHamster', 'TTTGirlypopz', 'TTTKiller'].map(name => ({role: 'Member', name}));
- document.getElementById('leaders').innerHTML = leaders.map(m => card(m, true)).join('');
+ document.getElementById('leaders').innerHTML = leaders.map(lead).join('');
  document.getElementById('crew').innerHTML = crew.map(m => card(m)).join('');
 
  const input = document.getElementById('tagname'), out = document.getElementById('tagout'), msg = document.getElementById('copymsg');
