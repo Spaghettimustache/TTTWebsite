@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Golden Thrones</title>
+<meta name="claude:search" content="A 3D animated scene of three solid gold monkeys hopping on solid gold toilets in a crimson throne hall. One monkey is a king with a jewelled crown and cape, one is an officer in a peaked cap, and one is a pope in a tall mitre. Viewers can spin the camera, change the hop speed, pause, and click a monkey to make it do a big jump.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a0610;--ink:#fff6dc;--gold:#ffcc4d;--deep:#7a1426;--soft:#ffe9a8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 20%,#6b0f22 0%,#3a0815 55%,#1c040b 100%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:16px 20px;pointer-events:none;text-align:center}
+h1{margin:0;font:800 clamp(28px,5vw,48px)/1.05 Cinzel,serif;color:var(--gold);text-shadow:0 2px 0 #6b3d00,0 0 24px rgba(255,190,60,.45)}
+header p{margin:6px 0 0;font-size:15px;color:var(--soft);opacity:.85}
+.tag{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;font:800 15px/1 Cinzel,serif;color:#3b2100;background:linear-gradient(#ffe48a,#e8a92a);padding:7px 12px;border-radius:999px;box-shadow:0 3px 0 #7a4a00,0 6px 18px rgba(0,0,0,.4);white-space:nowrap;transition:opacity .2s}
+nav{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 14px;padding:10px 14px;background:rgba(30,4,10,.72);border:1px solid rgba(255,204,77,.35);border-radius:18px;backdrop-filter:blur(8px);width:max-content;max-width:calc(100% - 24px)}
+button{font:800 15px Nunito,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;color:#3b2100;background:linear-gradient(#ffe48a,#e3a326);box-shadow:0 3px 0 #7a4a00}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #7a4a00}
+a.ghost{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;font:800 15px Nunito,sans-serif;text-decoration:none;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+a.ghost:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.ghost{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--soft)}
+input[type=range]{accent-color:var(--gold);width:120px;height:44px}
+#load{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:700 17px Nunito,sans-serif;color:var(--soft)}
+#load div{text-align:center}
+#bar{width:220px;height:8px;margin:10px auto 0;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--gold)}
+.hint{position:fixed;right:14px;top:14px;font-size:13px;color:var(--soft);opacity:.7}
+@media(max-width:600px){.hint{display:none}header{padding-top:12px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <h1>The Golden Thrones</h1>
+  <p>The King, the Officer and the Pope, hopping in solid gold</p>
+</header>
+<div id="load"><div><span id="loadText">Polishing the gold…</span><div id="bar"><i id="barFill"></i></div></div></div>
+<div class="tag" id="tag0">King</div>
+<div class="tag" id="tag1">Officer</div>
+<div class="tag" id="tag2">Pope</div>
+<nav>
+  <button id="play" type="button">Pause</button>
+  <label for="speed">Speed <input id="speed" type="range" min="0.4" max="2.2" step="0.1" value="1"></label>
+  <button id="flush" type="button">Big flush</button>
+  <button id="spin" class="ghost" type="button">Spin camera</button>
+  <a class="ghost" href="../" target="_top">Back to TTT</a>
+</nav>
+<div class="hint">Drag to look around · click a monkey to make it jump</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state = Object.assign({ playing: !reduce, speed: 1, spin: false }, window.claude?.hot?.data || {});
+window.claude?.hot?.snapshot?.(() => state);
+
+/* ---------- renderer, scene, camera ---------- */
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x2a0610, 18, 40);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.75;
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(0, 4.4, 17);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 2.3, 0);
+controls.enableDamping = true;
+controls.minDistance = 5;
+controls.maxDistance = 28;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+/* ---------- lights ---------- */
+scene.add(new THREE.HemisphereLight(0xffe2b0, 0x40101a, 0.6));
+const key = new THREE.DirectionalLight(0xfff1d0, 2.6);
+key.position.set(4, 10, 7);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -6, near: 1, far: 30 });
+key.shadow.bias = -0.0005;
+scene.add(key);
+const rim = new THREE.PointLight(0xff5a6e, 40, 20);
+rim.position.set(-6, 5, -5);
+scene.add(rim);
+const warm = new THREE.PointLight(0xffc266, 18, 18);
+warm.position.set(6, 3, 4);
+scene.add(warm);
+
+/* ---------- materials ---------- */
+const gold = new THREE.MeshStandardMaterial({ color: 0xf5b52e, metalness: 1, roughness: 0.3 });
+const goldDark = new THREE.MeshStandardMaterial({ color: 0xd89a28, metalness: 1, roughness: 0.32 });
+const velvet = new THREE.MeshStandardMaterial({ color: 0x9e1026, roughness: 0.85 });
+const ermine = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.9 });
+const black = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 });
+const navy = new THREE.MeshStandardMaterial({ color: 0x1a2550, roughness: 0.6 });
+const visorMat = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.15, metalness: 0.3 });
+const white = new THREE.MeshStandardMaterial({ color: 0xfbf8f0, roughness: 0.55 });
+const gem = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.05, metalness: 0.2, emissive: c, emissiveIntensity: 0.25 });
+
+/* ---------- the hall ---------- */
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: 0x3d0a16, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+const dais = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9, 0.35, 64), new THREE.MeshStandardMaterial({ color: 0x5e0b1a, roughness: 0.85 }));
+dais.position.y = 0.175; dais.receiveShadow = true; dais.castShadow = true;
+scene.add(dais);
+const trim = new THREE.Mesh(new THREE.TorusGeometry(8.75, 0.07, 12, 96), gold);
+trim.rotation.x = Math.PI / 2; trim.position.y = 0.36;
+scene.add(trim);
+const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3, 16), new THREE.MeshStandardMaterial({ color: 0xc41834, roughness: 0.9 }));
+carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.012, 9);
+carpet.receiveShadow = true;
+scene.add(carpet);
+// curtains: a ring of tall folds behind
+const folds = new THREE.Group();
+for (let i = 0; i < 46; i++) {
+  const a = Math.PI * 0.95 + (i / 45) * Math.PI * 1.1;
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 16, 10, 1, true), velvet);
+  f.position.set(Math.cos(a) * 15, 8, Math.sin(a) * 15);
+  folds.add(f);
+}
+scene.add(folds);
+// gold pillars
+for (const x of [-11, 11]) for (const z of [-7, 1]) {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 10, 24), goldDark);
+  p.position.set(x, 5, z); p.castShadow = true;
+  scene.add(p);
+}
+
+/* ---------- golden toilet ---------- */
+function lathe(pts, seg = 48) {
+  return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+}
+function makeToilet() {
+  const t = new THREE.Group();
+  const add = (geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos); m.rotation.set(...rot); m.scale.set(...scl);
+    m.castShadow = true; m.receiveShadow = true;
+    t.add(m); return m;
+  };
+  // pedestal + bowl, oval front-to-back
+  add(lathe([[0, 0], [0.62, 0], [0.64, 0.06], [0.48, 0.18], [0.42, 0.5], [0.5, 0.72], [0.82, 0.92], [0.98, 1.12], [1.0, 1.2], [0.9, 1.22], [0.7, 1.1], [0, 1.0]]), gold, [0, 0.35, 0.25], [0, 0, 0], [1, 1, 1.28]);
+  // seat
+  const seat = add(new THREE.TorusGeometry(0.8, 0.12, 16, 48), gold, [0, 1.6, 0.27], [Math.PI / 2, 0, 0], [1, 1.28, 0.7]);
+  // tank
+  const tank = new THREE.Group(); tank.position.set(0, 0.35, -0.95); t.add(tank);
+  const box = (w, h, d, y, z, mat = gold) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d, 2, 2, 2), mat);
+    m.position.set(0, y, z); m.castShadow = true; m.receiveShadow = true; tank.add(m); return m;
+  };
+  box(1.5, 1.35, 0.6, 1.75, 0);
+  box(1.62, 0.14, 0.72, 2.47, 0);          // lid of tank
+  box(1.0, 0.9, 0.36, 1.05, 0.06, goldDark); // back pipe
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 12), goldDark);
+  handle.rotation.z = Math.PI / 2; handle.position.set(-0.55, 2.2, 0.36); tank.add(handle);
+  // raised lid leaning against tank
+  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 1.62, -0.6); t.add(lidPivot);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 48), gold);
+  lid.scale.set(1, 1, 1.2); lid.rotation.x = Math.PI / 2 - 0.12; lid.position.set(0, 0.95, -0.12);
+  lid.castShadow = true; lidPivot.add(lid);
+  // a jewel on the tank
+  const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), gem(0xe0115f));
+  j.position.set(0, 1.85, 0.32); tank.add(j);
+  t.userData = { seat, lidPivot, seatY: 1.72 };
+  return t;
+}
+
+/* ---------- costumes (built Y-up, head centre at origin, unit = head radius) ---------- */
+function crown() {
+  const g = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.58, 0.32, 40, 1, true), gold);
+  band.material = gold.clone(); band.material.side = THREE.DoubleSide;
+  g.add(band);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const s = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 4), gold);
+    s.position.set(Math.sin(a) * 0.6, 0.36, Math.cos(a) * 0.6); g.add(s);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), gold);
+    b.position.set(Math.sin(a) * 0.6, 0.6, Math.cos(a) * 0.6); g.add(b);
+    const gm = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), gem([0xe0115f, 0x1e6bff, 0x16c172][i % 3]));
+    gm.position.set(Math.sin(a) * 0.63, 0, Math.cos(a) * 0.63); g.add(gm);
+  }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.58, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), velvet);
+  cap.position.y = 0.05; cap.scale.y = 0.7; g.add(cap);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.61, 0.07, 10, 40), ermine);
+  ring.rotation.x = Math.PI / 2; ring.position.y = -0.16; g.add(ring);
+  g.position.y = 0.78; g.rotation.x = -0.12; g.rotation.z = 0.12;
+  return g;
+}
+function cape() {
+  const g = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.55, 1.35, 1.9, 32, 1, true, Math.PI * 0.6, Math.PI * 0.8);
+  const m = new THREE.Mesh(geo, velvet.clone()); m.material.side = THREE.DoubleSide;
+  m.castShadow = true;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.13, 10, 32), ermine);
+  collar.rotation.x = Math.PI / 2; collar.position.y = 0.95;
+  g.add(m, collar);
+  return g;
+}
+function officerCap() {
+  const g = new THREE.Group();
+  const crownPart = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.6, 0.34, 36), navy);
+  crownPart.scale.z = 1.05; g.add(crownPart);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.06, 36), navy);
+  top.position.y = 0.18; g.add(top);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 36), black);
+  band.position.y = -0.2; g.add(band);
+  const braid = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.03, 8, 36), gold);
+  braid.rotation.x = Math.PI / 2; braid.position.y = -0.12; g.add(braid);
+  const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 32, 1, false, -Math.PI / 2, Math.PI), visorMat);
+  visor.scale.set(1.05, 1, 0.75); visor.position.set(0, -0.28, 0.42); visor.rotation.x = 0.28; g.add(visor);
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 6), gold);
+  badge.rotation.x = Math.PI / 2 - 0.25; badge.position.set(0, 0.02, 0.72); g.add(badge);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), gem(0xe0115f));
+  star.position.set(0, 0.02, 0.76); g.add(star);
+  g.position.y = 0.72; g.rotation.x = -0.08;
+  return g;
+}
+function epaulette(side) {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 24), gold);
+  pad.scale.z = 0.7; g.add(pad);
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * 0.15 + (i / 8) * Math.PI * 0.7;
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6), gold);
+    f.position.set(Math.cos(a) * 0.3 * side, -0.12, Math.sin(a) * 0.2 - 0.05);
+    g.add(f);
+  }
+  return g;
+}
+function mitre() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.62, 0); shape.lineTo(0.62, 0); shape.quadraticCurveTo(0.7, 0.9, 0, 1.75); shape.quadraticCurveTo(-0.7, 0.9, -0.62, 0);
+  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), white);
+  front.position.z = 0.12; g.add(front);
+  const back = front.clone(); back.position.z = -0.32; g.add(back);
+  const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 1.0, 28), white);
+  fill.position.y = 0.5; fill.scale.z = 0.6; g.add(fill);
+  const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.7), gold);
+  trimMesh.position.y = 0.08; trimMesh.position.z = -0.02; g.add(trimMesh);
+  const vband = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.4, 0.06), gold);
+  vband.position.set(0, 0.8, 0.34); g.add(vband);
+  const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.07), gold);
+  cross1.position.set(0, 1.0, 0.36); g.add(cross1);
+  const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.07), gold);
+  cross2.position.set(0, 0.95, 0.36); g.add(cross2);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), gold);
+  tip.position.y = 1.82; g.add(tip);
+  g.traverse(o => o.isMesh && (o.castShadow = true));
+  g.position.y = 0.52; g.rotation.x = -0.1;
+  return g;
+}
+function crozier() {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 12), gold);
+  shaft.position.y = 1.6; g.add(shaft);
+  const crook = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 10, 32, Math.PI * 1.4), gold);
+  crook.position.set(0.28, 3.25, 0); crook.rotation.z = -0.2; g.add(crook);
+  g.traverse(o => o.isMesh && (o.castShadow = true));
+  return g;
+}
+function sceptre() {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 12), gold);
+  shaft.position.y = 1.1; g.add(shaft);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), gem(0xe0115f));
+  orb.position.y = 2.3; g.add(orb);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 8, 24), gold);
+  ring.position.y = 2.3; g.add(ring);
+  g.traverse(o => o.isMesh && (o.castShadow = true));
+  return g;
+}
+function cross() {
+  const g = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.04), gold);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.04), gold);
+  b.position.y = 0.06; g.add(a, b);
+  return g;
+}
+
+/* ---------- gold skin from the model's own texture ---------- */
+function goldify(tex) {
+  const img = tex.image, S = 1024;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, S, S);
+  const d = x.getImageData(0, 0, S, S), p = d.data;
+  const lo = [196, 128, 30], hi = [255, 233, 160];
+  for (let i = 0; i < p.length; i += 4) {
+    const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+    const t = Math.min(1, Math.max(0, (l - 0.2) / 0.6));
+    for (let k = 0; k < 3; k++) p[i + k] = lo[k] + (hi[k] - lo[k]) * t;
+  }
+  x.putImageData(d, 0, 0);
+  const out = new THREE.CanvasTexture(c);
+  out.colorSpace = THREE.SRGBColorSpace; out.flipY = tex.flipY;
+  out.anisotropy = 4;
+  return out;
+}
+
+/* ---------- characters ---------- */
+const CAST = [
+  // wide: a row with the King in the middle; narrow: a triangle with the King at the back
+  { name: 'King',    wide: [0, -1.2],   narrow: [0, -3.2],   mood: 'Smug',  air: 'Laughing', trick: 'spin' },
+  { name: 'Officer', wide: [-6.4, 0.4], narrow: [-2.7, 2.6], mood: 'Mad',   air: 'Angry',    trick: 'flip' },
+  { name: 'Pope',    wide: [6.4, 0.4],  narrow: [2.7, 2.6],  mood: 'Happy', air: 'Happy',    trick: 'twirl' },
+];
+const actors = [];
+const MODEL_H = 1.9, HEAD_K = 1.0;
+
+const loader = new GLTFLoader();
+loader.load('monkey.glb', gltf => {
+  $('load').remove();
+  const src = gltf.scene;
+  let bodyMat;
+  src.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.frustumCulled = false;
+      if (o.material.name === 'Body') {
+        bodyMat ??= new THREE.MeshStandardMaterial({ map: goldify(o.material.map), metalness: 1, roughness: 0.34 });
+        o.material = bodyMat;
+      }
+    }
+  });
+  // the skinned model stands upright facing +Z; scale it and put its feet at 0
+  const wrap = new THREE.Group(); wrap.add(src);
+  wrap.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(wrap);
+  const k = MODEL_H / (box.max.y - box.min.y);
+  src.scale.multiplyScalar(k);
+  src.position.set(-((box.max.x + box.min.x) / 2) * k, -box.min.y * k, -((box.max.z + box.min.z) / 2) * k);
+  const H = MODEL_H;
+  // find the head from the eyes mesh, top of head = top of model
+  wrap.updateMatrixWorld(true);
+  let eyes; src.traverse(o => { if (o.isMesh && o.material.name === 'Eyes') eyes = o; });
+  const eb = new THREE.Box3().setFromObject(eyes), all = new THREE.Box3().setFromObject(wrap);
+  const r = (eb.max.x - eb.min.x) * HEAD_K;
+  const head = { y: all.max.y - r, z: eb.max.z - r, r };
+
+  CAST.forEach((c, i) => {
+    const toilet = makeToilet();
+    const home = new THREE.Group();   // the King gets a raised gold step
+    if (i === 0) {
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.05, 0.5, 48), goldDark);
+      step.position.y = 0.25; step.castShadow = step.receiveShadow = true;
+      home.add(step); toilet.position.y = 0.5;
+    }
+    home.add(toilet);
+    home.position.y = 0.35;
+    scene.add(home);
+
+    const hopper = new THREE.Group();   // moves up and down
+    const body = new THREE.Group();     // squash, stretch and tricks
+    hopper.add(body);
+    toilet.add(hopper);
+    hopper.position.set(0, toilet.userData.seatY, 0.2);
+    const m = SkeletonUtils.clone(wrap);
+    body.add(m);
+    let face;
+    m.traverse(o => { if (o.isMesh && o.morphTargetDictionary) face = o; });
+
+    const hat = new THREE.Group();
+    hat.position.set(0, head.y, head.z);
+    hat.scale.setScalar(head.r);
+    body.add(hat);
+    if (i === 0) {
+      hat.add(crown());
+      const cp = cape(); cp.scale.setScalar(0.55); cp.position.set(0, head.y - head.r * 2.6, head.z - 0.05);
+      body.add(cp);
+      const sc = sceptre(); sc.position.set(1.32 * H, -0.05 * H, 0.1); sc.rotation.z = -0.15; sc.scale.setScalar(0.8);
+      body.add(sc);
+    } else if (i === 1) {
+      hat.add(officerCap());
+      for (const s of [-1, 1]) {
+        const e = epaulette(s); e.scale.setScalar(head.r * 0.95);
+        e.position.set(s * head.r * 1.25, head.y - head.r * 1.05, head.z - 0.05);
+        e.rotation.z = -s * 0.35;
+        body.add(e);
+      }
+      const bd = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 5), gold);
+      bd.rotation.x = Math.PI / 2; bd.position.set(-0.2, head.y - head.r * 1.6, head.z + head.r * 1.1);
+      body.add(bd);
+    } else {
+      hat.add(mitre());
+      const cz = crozier(); cz.position.set(-1.32 * H, -0.3 * H, 0.1); cz.rotation.z = 0.12; cz.scale.setScalar(0.85);
+      body.add(cz);
+      const cr = cross(); cr.position.set(0, head.y - head.r * 1.75, head.z + head.r * 1.0); cr.rotation.x = -0.25;
+      body.add(cr);
+    }
+    hat.traverse(o => o.isMesh && (o.castShadow = true));
+
+    actors.push({ ...c, home, toilet, hopper, body, face, phase: i * 0.33, hops: 0, big: 0, cur: {}, blink: 2 + Math.random() * 3, bounce: 0 });
+    m.traverse(o => o.isMesh && (o.userData.actor = i));
+  });
+  if (mode) layout();
+}, e => {
+  const total = e.total || 7458272;
+  $('barFill').style.width = Math.min(100, (e.loaded / total) * 100) + '%';
+  $('loadText').textContent = `Polishing the gold… ${(e.loaded / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB`;
+}, err => { $('loadText').textContent = 'The gold could not be loaded. Try reloading the page.'; console.error(err); });
+
+/* ---------- sparkles ---------- */
+const N = 260, sp = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) { sp[i * 3] = (Math.random() - 0.5) * 22; sp[i * 3 + 1] = Math.random() * 9; sp[i * 3 + 2] = (Math.random() - 0.5) * 14; }
+const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+const sparkles = new THREE.Points(spGeo, new THREE.PointsMaterial({ color: 0xffd66b, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(sparkles);
+
+/* ---------- motion ---------- */
+const ease = t => t * t * (3 - 2 * t);
+function setFace(a, name, dt) {
+  const dict = a.face.morphTargetDictionary, inf = a.face.morphTargetInfluences;
+  for (const key in dict) {
+    let goal = key === name ? 1 : 0;
+    if (key === 'Blink' && a.blinking) goal = 1;
+    inf[dict[key]] += (goal - inf[dict[key]]) * Math.min(1, dt * 14);
+  }
+}
+function animate(a, t, dt) {
+  const T = 1.15;
+  const prev = a.phase;
+  const step = (dt * state.speed) / (a.big > 0 ? T * 1.6 : T);
+  if (state.playing || a.big > 0) a.phase += step;
+  else a.phase = Math.min(Math.ceil(a.phase), a.phase + step); // finish the hop, then sit
+  if (Math.floor(a.phase) !== Math.floor(prev)) { a.hops++; a.bounce = 1; if (a.big > 0) a.big--; }
+  const p = a.phase % 1;
+  const air = 0.72, big = a.big > 0;
+  const H = big ? 3.2 : 1.1;
+  const hp = a.hopper, b = a.body;
+  let y = 0, sy = 1, sxz = 1;
+  if (p < air) {
+    const u = p / air;
+    y = H * 4 * u * (1 - u);
+    sy = 1 + 0.12 * Math.sin(u * Math.PI); sxz = 1 / Math.sqrt(sy);
+  } else {
+    const u = (p - air) / (1 - air);
+    const s = Math.sin(u * Math.PI);
+    sy = 1 - 0.22 * s; sxz = 1 + 0.12 * s;
+  }
+  hp.position.y = a.toilet.userData.seatY + y;
+  b.scale.set(sxz, sy, sxz);
+  // tricks every 4th hop, or on a big jump
+  const trick = big || a.hops % 4 === 3;
+  const u = p < air ? ease(p / air) : 0;
+  b.rotation.set(0, 0, 0);
+  if (trick && p < air) {
+    if (a.trick === 'spin') b.rotation.y = u * Math.PI * 2;
+    if (a.trick === 'flip') { b.rotation.x = -u * Math.PI * 2; b.position.y = Math.sin(u * Math.PI) * 0.6; }
+    if (a.trick === 'twirl') { b.rotation.y = -u * Math.PI * 2; b.rotation.z = Math.sin(u * Math.PI * 2) * 0.25; }
+  } else {
+    b.rotation.z = Math.sin(p * Math.PI * 2) * 0.08;
+    b.position.y = 0;
+  }
+  // toilet reacts to the landing
+  a.bounce = Math.max(0, a.bounce - dt * 3.5);
+  const bb = Math.sin(a.bounce * Math.PI) * a.bounce;
+  a.toilet.scale.set(1 + bb * 0.06, 1 - bb * 0.08, 1 + bb * 0.06);
+  a.toilet.userData.lidPivot.rotation.x = -bb * 0.35;
+  // face
+  a.blink -= dt;
+  if (a.blink < 0) { a.blinking = true; if (a.blink < -0.12) { a.blinking = false; a.blink = 2 + Math.random() * 4; } }
+  const mood = !state.playing && !big ? a.mood : p < air ? (trick ? 'Surprised' : a.air) : a.mood;
+  if (a.face) setFace(a, mood, dt);
+}
+
+/* ---------- labels, clicks, ui ---------- */
+const tags = [0, 1, 2].map(i => $('tag' + i));
+const v = new THREE.Vector3();
+function placeTags() {
+  const r = renderer.domElement.getBoundingClientRect();
+  actors.forEach((a, i) => {
+    a.hopper.getWorldPosition(v); v.y += 2.6;
+    v.project(camera);
+    const vis = v.z < 1;
+    tags[i].style.opacity = vis ? 1 : 0;
+    tags[i].style.transform = `translate(${(v.x * 0.5 + 0.5) * r.width - 0}px,${(-v.y * 0.5 + 0.5) * r.height}px) translate(-50%,-100%)`;
+  });
+}
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  for (const h of ray.intersectObjects(scene.children, true)) {
+    let o = h.object, a;
+    while (o && !a) { a = actors.find(x => x.toilet === o); o = o.parent; }
+    if (a) { a.big = Math.max(a.big, 1); break; }
+  }
+});
+const play = $('play'), speed = $('speed'), spin = $('spin');
+const sync = () => {
+  play.textContent = state.playing ? 'Pause' : 'Hop';
+  speed.value = state.speed;
+  spin.textContent = state.spin ? 'Stop spin' : 'Spin camera';
+  controls.autoRotate = state.spin; controls.autoRotateSpeed = 1.2;
+};
+play.addEventListener('click', () => { state.playing = !state.playing; sync(); });
+speed.addEventListener('input', () => { state.speed = +speed.value; });
+spin.addEventListener('click', () => { state.spin = !state.spin; sync(); });
+$('flush').addEventListener('click', () => actors.forEach(a => { a.big = 2; }));
+sync();
+
+let mode = '';
+function layout() {
+  actors.forEach(a => {
+    const [x, z] = a[mode];
+    a.home.position.x = x; a.home.position.z = z;
+    a.home.rotation.y = -x * 0.04;
+  });
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight, asp = w / h;
+  renderer.setSize(w, h, false);
+  camera.aspect = asp;
+  const next = asp < 0.9 ? 'narrow' : 'wide';
+  if (next !== mode) {
+    mode = next;
+    if (mode === 'narrow') { camera.fov = 50; camera.position.set(0, 7, 18.5); controls.target.set(0, 2.1, 0); }
+    else { camera.fov = asp < 1.4 ? 50 : 38; camera.position.set(0, 4.6, 16); controls.target.set(0, 2.9, 0); }
+    layout();
+  } else if (mode === 'wide') camera.fov = asp < 1.4 ? 50 : 38;
+  camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  actors.forEach(a => animate(a, t, dt));
+  if (!reduce) {
+    const arr = spGeo.attributes.position.array;
+    for (let i = 0; i < N; i++) { arr[i * 3 + 1] += dt * 0.25; if (arr[i * 3 + 1] > 9) arr[i * 3 + 1] = 0; }
+    spGeo.attributes.position.needsUpdate = true;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  placeTags();
+});
+</script>
+</body>
+</html>
