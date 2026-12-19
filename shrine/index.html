@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TTT Shrine</title>
+<meta name="claude:search" content="The TTT Shrine: a page of the True Triple Toilets clan site with a golden temple holding three golden toilets. Pressing Pray hides the button, darkens the whole page, lights the shrine and its candles, and starts a 30 second prayer countdown. Clean Apple-style layout that turns into a dark candlelit scene.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#000);--card:light-dark(#f5f5f7,#141415);--ink:light-dark(#1d1d1f,#f5f5f7);--mute:light-dark(#6e6e73,#a1a1a6);
+ --g:light-dark(#1d7f37,#3fcf68);--btn:light-dark(#1d7f37,#2aa84c);--line:light-dark(#d2d2d7,#333336)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;transition:background-color 1.6s ease,color 1.6s ease}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:3px solid var(--g);outline-offset:3px}
+
+/* nav, same as the main site */
+nav{position:sticky;top:0;z-index:10;padding-top:env(safe-area-inset-top,0px);background:light-dark(rgba(251,251,253,.8),rgba(22,22,23,.8));backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);transition:opacity 1.2s ease}
+nav .in{max-width:1024px;margin:auto;display:flex;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-left,0px));height:48px}
+nav .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;text-decoration:none;color:var(--ink);flex:none;margin-right:auto}
+nav .logo svg{width:22px;height:22px}
+nav .links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav .links a{flex:none;font-size:13px;color:var(--ink);opacity:.8;text-decoration:none;padding:13px 10px}
+nav .links a:hover,nav .links a[aria-current]{opacity:1;color:var(--g)}
+
+/* page */
+main{max-width:1180px;margin:auto;padding:clamp(40px,6vw,72px) max(16px,4vw) clamp(48px,7vw,96px);text-align:center}
+h1{font-size:clamp(40px,7vw,64px);line-height:1.05;letter-spacing:-.025em;font-weight:700;color:var(--g);transition:color 1.6s ease}
+.sub{font-size:clamp(19px,2.6vw,25px);margin-top:10px;color:var(--mute);transition:color 1.6s ease}
+
+/* shrine */
+.shrine{position:relative;margin:clamp(28px,4vw,48px) auto 0;width:min(100%,max(340px,(100svh - 530px) * 1.814));aspect-ratio:1090/601;border-radius:28px;overflow:hidden;background:#000;box-shadow:0 30px 80px -30px rgba(0,0,0,.45);transition:box-shadow 2.4s ease}
+.shrine img{display:block;width:100%;height:100%;object-fit:cover;filter:brightness(.32) saturate(.55);transition:filter 2.6s ease}
+.shrine .rays{position:absolute;inset:0;background:radial-gradient(55% 70% at 50% 45%,rgba(255,200,90,.38),transparent 70%);opacity:0;transition:opacity 2.6s ease;pointer-events:none;mix-blend-mode:screen}
+.flame{position:absolute;width:9%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,236,170,.95) 0%,rgba(255,170,60,.55) 28%,rgba(255,120,20,0) 70%);opacity:0;pointer-events:none}
+
+/* pray controls */
+.ctrl{margin-top:clamp(28px,4vw,44px);min-height:150px;display:grid;place-items:center}
+.pray{font:inherit;font-size:20px;font-weight:600;min-height:60px;padding:0 44px;border-radius:99px;border:0;cursor:pointer;color:#fff;background:var(--btn);box-shadow:0 10px 30px -10px rgba(29,127,55,.7);transition:transform .2s,filter .2s,opacity .5s}
+.pray:hover{filter:brightness(1.1);transform:scale(1.04)}
+.timer{display:none;flex-direction:column;align-items:center;gap:6px}
+.timer .lbl{font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.01em;color:#f9df8a}
+.timer .num{font-size:clamp(56px,10vw,96px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff6dc;text-shadow:0 0 30px rgba(255,190,60,.5)}
+.bar{width:min(360px,80vw);height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f9df8a,#d4a017);transform-origin:left}
+.done{display:none;flex-direction:column;align-items:center;gap:16px}
+.done p{font-size:clamp(22px,3vw,28px);font-weight:700;color:var(--g)}
+.note{margin-top:28px;font-size:15px;color:var(--mute);transition:opacity 1.2s}
+
+/* praying: the page goes dark and the shrine lights up */
+body.praying{background:#000;color:#f5f5f7;color-scheme:dark}
+body.praying nav{opacity:0;pointer-events:none}
+body.praying h1{color:#f9df8a}
+body.praying .sub{color:#a1a1a6}
+body.praying .note{opacity:0}
+body.praying .pray{display:none}
+body.praying .timer{display:flex}
+body.lit .shrine{box-shadow:0 0 120px -10px rgba(255,180,50,.55)}
+body.lit .shrine img{filter:brightness(1.05) saturate(1.1)}
+body.lit .shrine .rays{opacity:1}
+body.lit .flame{opacity:1;animation:flicker 1.6s ease-in-out infinite alternate}
+body.finished .done{display:flex}
+body.finished #pray{display:none}
+@keyframes flicker{0%{opacity:.75;scale:1}35%{opacity:1;scale:1.12}60%{opacity:.85;scale:.95}100%{opacity:1;scale:1.06}}
+
+footer{color:var(--mute);font-size:13px;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;transition:opacity 1.2s}
+footer a{color:var(--g);text-decoration:none}
+body.praying footer{opacity:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+ <div class="in">
+  <a class="logo" href="../" aria-label="True Triple Toilets home">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9df8a"/><stop offset="1" stop-color="#c58f0e"/></linearGradient></defs><path fill="url(#gl)" d="M6 2h7a1 1 0 0 1 1 1v8h5a1 1 0 0 1 1 1c0 3.3-2.2 6-5.3 6.8L15 22H8l.6-3.4A6.7 6.7 0 0 1 4 12a1 1 0 0 1 1-1V3a1 1 0 0 1 1-1z"/></svg>TTT</a>
+  <div class="links">
+   <a href="../#about">About</a><a href="../#how">Join</a><a href="../#members">Members</a><a href="../#game">Game</a><a href="./" aria-current="page">Shrine</a>
+  </div>
+ </div>
+</nav>
+
+<main>
+ <h1>The TTT Shrine</h1>
+ <p class="sub">Kneel before the True Triple Toilets.</p>
+
+ <div class="shrine" id="shrine">
+  <img src="shrine.jpg" width="1090" height="601" alt="A golden temple holding three golden toilets, with rows of candles on both sides">
+  <div class="rays"></div>
+ </div>
+
+ <div class="ctrl" aria-live="polite">
+  <button class="pray" id="pray" type="button">Pray</button>
+  <div class="timer" id="timer">
+   <span class="lbl">Pray</span>
+   <span class="num" id="num">0:30</span>
+   <div class="bar"><i id="bar"></i></div>
+  </div>
+  <div class="done" id="done">
+   <p>Amen. The TTT has heard you.</p>
+   <button class="pray" id="again" type="button">Pray again</button>
+  </div>
+ </div>
+ <p class="note">Press Pray to light the candles. The prayer lasts 30 seconds.</p>
+</main>
+
+<footer><a href="../">Back to True Triple Toilets</a></footer>
+
+<script>
+{
+ const LEN = 30;
+ // candle flames, as % of the picture
+ const flames = [[34,356],[71,292],[116,241],[155,306],[203,333],[234,319],[856,319],[886,335],[934,301],[972,244],[1018,292],[1056,356]];
+ const shrine = document.getElementById('shrine');
+ shrine.insertAdjacentHTML('beforeend', flames.map(([x, y], i) =>
+  `<span class="flame" style="left:${(x / 1090 * 100).toFixed(2)}%;top:${((y + 10) / 601 * 100).toFixed(2)}%;animation-delay:${-(i * 0.37 % 1.6).toFixed(2)}s"></span>`).join(''));
+
+ const body = document.body, num = document.getElementById('num'), bar = document.getElementById('bar');
+ let end = 0, tick = 0, lightT = 0;
+ const fmt = s => '0:' + String(s).padStart(2, '0');
+
+ function stop() {
+  clearInterval(tick); clearTimeout(lightT);
+  body.classList.remove('praying', 'lit');
+  body.classList.add('finished');
+  document.getElementById('again').focus();
+ }
+ function update() {
+  const left = Math.max(0, end - Date.now());
+  num.textContent = fmt(Math.ceil(left / 1000));
+  bar.style.transform = `scaleX(${left / (LEN * 1000)})`;
+  if (left <= 0) stop();
+ }
+ function pray() {
+  body.classList.remove('finished');
+  body.classList.add('praying');
+  scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  lightT = setTimeout(() => body.classList.add('lit'), 900);  // the page goes dark first, then the shrine lights up
+  end = Date.now() + LEN * 1000;
+  update();
+  tick = setInterval(update, 200);
+ }
+ document.getElementById('pray').addEventListener('click', pray);
+ document.getElementById('again').addEventListener('click', pray);
+}
+</script>
+</body>
+</html>
