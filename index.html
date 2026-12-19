@@ -284,7 +284,7 @@ a:hover>.rv.in i,.rv.in:hover i,.lead.rv.in:hover img{transform:scale(1.05)}
   {role: 'The Holy TTT Pope', name: 'TTTPope', pic: 'images/pope.jpg', w: 800, h: 1000, alt: 'A golden TTT monkey pope in white and gold robes holding a jewelled cross, with kneeling monkeys'}
  ];
  const lead = m => `<figure class="lead"><div class="ph"><img src="${esc(m.pic)}" width="${m.w}" height="${m.h}" alt="${esc(m.alt)}" loading="lazy" decoding="async"></div><figcaption><small>${esc(m.role)}</small><strong>${esc(m.name)}</strong></figcaption></figure>`;
- const crew = ['TTTHamster', 'TTTGirlypopz', 'TTTKiller'].map(name => ({role: 'Member', name}));
+ const crew = ['TTTHamster', 'TTTGirlypopz', 'TTTKiller', 'TTTMagma', 'TTTClarke'].map(name => ({role: 'Member', name}));
  document.getElementById('leaders').innerHTML = leaders.map(lead).join('');
  document.getElementById('crew').innerHTML = crew.map(m => card(m)).join('');
 
