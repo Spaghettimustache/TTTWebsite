@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Golden Thrones</title>
 <meta name="claude:search" content="A 3D animated scene of three solid gold monkeys hopping on solid gold toilets in a crimson throne hall. One monkey is a king with a jewelled crown and cape, one is an officer in a peaked cap, and one is a pope in a tall mitre. Viewers can spin the camera, change the hop speed, pause, and click a monkey to make it do a big jump.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2a0610">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -33,7 +35,8 @@ input[type=range]{accent-color:var(--gold);width:120px;height:44px}
 #bar{width:220px;height:8px;margin:10px auto 0;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--gold)}
 .hint{position:fixed;right:14px;top:14px;font-size:13px;color:var(--soft);opacity:.7}
-@media(max-width:600px){.hint{display:none}header{padding-top:12px}}
+header p{text-wrap:balance}
+@media(max-width:600px){.hint{display:none}header{padding-top:12px}nav{gap:8px;padding:10px;width:calc(100% - 20px)}button,a.ghost{font-size:14px;padding:0 13px}input[type=range]{width:min(150px,36vw)}}
 </style>
 </head>
 <body>
@@ -51,9 +54,9 @@ input[type=range]{accent-color:var(--gold);width:120px;height:44px}
   <label for="speed">Speed <input id="speed" type="range" min="0.4" max="2.2" step="0.1" value="1"></label>
   <button id="flush" type="button">Big flush</button>
   <button id="spin" class="ghost" type="button">Spin camera</button>
-  <a class="ghost" href="../" target="_top">Back to TTT</a>
+  <a class="ghost" id="back" href="../">Back to TTT</a>
 </nav>
-<div class="hint">Drag to look around · click a monkey to make it jump</div>
+<div class="hint">Drag to look around · tap a monkey to make it jump</div>
 
 <script type="importmap">
 {"imports":{
@@ -184,13 +187,13 @@ function makeToilet() {
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 12), goldDark);
   handle.rotation.z = Math.PI / 2; handle.position.set(-0.55, 2.2, 0.36); tank.add(handle);
   // raised lid leaning against tank
-  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 1.62, -0.6); t.add(lidPivot);
+  const lidPivot = new THREE.Group(); lidPivot.position.set(0, 1.62, -0.42); t.add(lidPivot);
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 48), gold);
-  lid.scale.set(1, 1, 1.2); lid.rotation.x = Math.PI / 2 - 0.12; lid.position.set(0, 0.95, -0.12);
+  lid.scale.set(0.9, 1, 1.05); lid.rotation.x = Math.PI / 2 - 0.1; lid.position.set(0, 0.92, -0.04);
   lid.castShadow = true; lidPivot.add(lid);
-  // a jewel on the tank
+  // a jewel on the lid
   const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), gem(0xe0115f));
-  j.position.set(0, 1.85, 0.32); tank.add(j);
+  j.position.set(0, 1.42, 0.16); lidPivot.add(j);
   t.userData = { seat, lidPivot, seatY: 1.72 };
   return t;
 }
@@ -328,12 +331,43 @@ function goldify(tex) {
   return out;
 }
 
+/* ---------- arms: the model comes in a T-pose, so aim each arm bone ---------- */
+const V = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+function aim(bone, child, dir) {
+  const a = bone.getWorldPosition(new THREE.Vector3()), b = child.getWorldPosition(new THREE.Vector3());
+  const turn = new THREE.Quaternion().setFromUnitVectors(b.sub(a).normalize(), dir);
+  const goal = turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(goal));
+  bone.updateMatrixWorld(true);
+}
+function makeArm(m, side) {
+  const get = n => { let o; m.traverse(x => { if (x.name.replace(/[^0-9A-Za-z]/g, '') === n + side) o = x; }); return o; };
+  const upper = get('Bone005'), fore = get('Bone006'), hand = get('Bone007');
+  if (!upper || !fore || !hand) return null;
+  const s = Math.sign(hand.getWorldPosition(new THREE.Vector3()).x - upper.getWorldPosition(new THREE.Vector3()).x);
+  const pose = (u, f) => { aim(upper, fore, V(u[0] * s, u[1], u[2])); aim(fore, hand, V(f[0] * s, f[1], f[2])); return [upper.quaternion.clone(), fore.quaternion.clone()]; };
+  const up = pose([0.85, 0.42, 0.15], [0.4, 0.9, 0.2]);      // cheering in the air
+  const hold = pose([0.62, -0.62, 0.4], [0.5, 0.2, 0.85]);   // holding a staff out in front
+  const rest = pose([0.5, -0.8, 0.25], [0.05, -0.5, 0.85]);  // hands on knees
+  return { s, upper, fore, hand, up, hold, rest, prop: null };
+}
+function setArm(arm, k) {
+  const [a, b] = arm.prop ? [arm.hold, arm.hold] : [arm.rest, arm.up];
+  arm.upper.quaternion.slerpQuaternions(a[0], b[0], k);
+  arm.fore.quaternion.slerpQuaternions(a[1], b[1], k);
+}
+function giveProp(arm, m, prop, grip) {   // the staff follows the hand, held at height `grip`
+  arm.prop = prop; setArm(arm, 0); m.updateMatrixWorld(true);
+  prop.position.copy(arm.hand.getWorldPosition(new THREE.Vector3())); prop.position.y -= grip;
+  prop.updateMatrixWorld(true); arm.hand.attach(prop);
+}
+
 /* ---------- characters ---------- */
 const CAST = [
   // wide: a row with the King in the middle; narrow: a triangle with the King at the back
   { name: 'King',    wide: [0, -1.2],   narrow: [0, -3.2],   mood: 'Smug',  air: 'Laughing', trick: 'spin' },
-  { name: 'Officer', wide: [-6.4, 0.4], narrow: [-2.7, 2.6], mood: 'Mad',   air: 'Angry',    trick: 'flip' },
-  { name: 'Pope',    wide: [6.4, 0.4],  narrow: [2.7, 2.6],  mood: 'Happy', air: 'Happy',    trick: 'twirl' },
+  { name: 'Officer', wide: [-4.3, 0.5], narrow: [-2.1, 2.2], mood: 'Mad',   air: 'Angry',    trick: 'flip' },
+  { name: 'Pope',    wide: [4.3, 0.5],  narrow: [2.1, 2.2],  mood: 'Happy', air: 'Happy',    trick: 'twirl' },
 ];
 const actors = [];
 const MODEL_H = 1.9, HEAD_K = 1.0;
@@ -385,9 +419,11 @@ loader.load('monkey.glb', gltf => {
     toilet.add(hopper);
     hopper.position.set(0, toilet.userData.seatY, 0.2);
     const m = SkeletonUtils.clone(wrap);
-    body.add(m);
     let face;
     m.traverse(o => { if (o.isMesh && o.morphTargetDictionary) face = o; });
+    const loose = new THREE.Group(); loose.add(m); loose.updateMatrixWorld(true);  // pose it away from the scene
+    const arms = ['L', 'R'].map(x => makeArm(m, x)).filter(Boolean);
+    const armAt = side => arms.find(x => x.s === side);
 
     const hat = new THREE.Group();
     hat.position.set(0, head.y, head.z);
@@ -397,8 +433,8 @@ loader.load('monkey.glb', gltf => {
       hat.add(crown());
       const cp = cape(); cp.scale.setScalar(0.55); cp.position.set(0, head.y - head.r * 2.6, head.z - 0.05);
       body.add(cp);
-      const sc = sceptre(); sc.position.set(1.32 * H, -0.05 * H, 0.1); sc.rotation.z = -0.15; sc.scale.setScalar(0.8);
-      body.add(sc);
+      const sc = sceptre(); sc.rotation.z = -0.12; sc.scale.setScalar(0.62);
+      if (armAt(1)) giveProp(armAt(1), m, sc, 0.45);
     } else if (i === 1) {
       hat.add(officerCap());
       for (const s of [-1, 1]) {
@@ -412,19 +448,20 @@ loader.load('monkey.glb', gltf => {
       body.add(bd);
     } else {
       hat.add(mitre());
-      const cz = crozier(); cz.position.set(-1.32 * H, -0.3 * H, 0.1); cz.rotation.z = 0.12; cz.scale.setScalar(0.85);
-      body.add(cz);
+      const cz = crozier(); cz.rotation.z = 0.06; cz.scale.setScalar(0.72);
+      if (armAt(-1)) giveProp(armAt(-1), m, cz, 1.05);
       const cr = cross(); cr.position.set(0, head.y - head.r * 1.75, head.z + head.r * 1.0); cr.rotation.x = -0.25;
       body.add(cr);
     }
     hat.traverse(o => o.isMesh && (o.castShadow = true));
 
-    actors.push({ ...c, home, toilet, hopper, body, face, phase: i * 0.33, hops: 0, big: 0, cur: {}, blink: 2 + Math.random() * 3, bounce: 0 });
+    body.add(m);
+    actors.push({ ...c, arms, home, toilet, hopper, body, face, phase: i * 0.33, hops: 0, big: 0, cur: {}, blink: 2 + Math.random() * 3, bounce: 0 });
     m.traverse(o => o.isMesh && (o.userData.actor = i));
   });
   if (mode) layout();
 }, e => {
-  const total = e.total || 7458272;
+  const total = e.total || 1235768;
   $('barFill').style.width = Math.min(100, (e.loaded / total) * 100) + '%';
   $('loadText').textContent = `Polishing the gold… ${(e.loaded / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB`;
 }, err => { $('loadText').textContent = 'The gold could not be loaded. Try reloading the page.'; console.error(err); });
@@ -481,6 +518,9 @@ function animate(a, t, dt) {
     b.rotation.z = Math.sin(p * Math.PI * 2) * 0.08;
     b.position.y = 0;
   }
+  // arms: hands on knees while sitting, thrown up in the air
+  const lift = p < air ? Math.sin((p / air) * Math.PI) : 0;
+  a.arms.forEach(x => setArm(x, lift * (big ? 1 : 0.8)));
   // toilet reacts to the landing
   a.bounce = Math.max(0, a.bounce - dt * 3.5);
   const bb = Math.sin(a.bounce * Math.PI) * a.bounce;
@@ -497,11 +537,11 @@ function animate(a, t, dt) {
 const tags = [0, 1, 2].map(i => $('tag' + i));
 const v = new THREE.Vector3();
 function placeTags() {
-  const r = renderer.domElement.getBoundingClientRect();
+  const r = renderer.domElement.getBoundingClientRect(), roof = document.querySelector('header').offsetHeight + 34;
   actors.forEach((a, i) => {
     a.hopper.getWorldPosition(v); v.y += 2.6;
     v.project(camera);
-    const vis = v.z < 1;
+    const vis = v.z < 1 && (-v.y * 0.5 + 0.5) * r.height > roof;   // hide a name tag before it covers the title
     tags[i].style.opacity = vis ? 1 : 0;
     tags[i].style.transform = `translate(${(v.x * 0.5 + 0.5) * r.width - 0}px,${(-v.y * 0.5 + 0.5) * r.height}px) translate(-50%,-100%)`;
   });
@@ -532,6 +572,7 @@ speed.addEventListener('input', () => { state.speed = +speed.value; });
 spin.addEventListener('click', () => { state.spin = !state.spin; sync(); });
 $('flush').addEventListener('click', () => actors.forEach(a => { a.big = 2; }));
 sync();
+if (self !== top) $('back').remove();   // inside the main page there is nothing to go back to
 
 let mode = '';
 function layout() {
@@ -548,8 +589,8 @@ function resize() {
   const next = asp < 0.9 ? 'narrow' : 'wide';
   if (next !== mode) {
     mode = next;
-    if (mode === 'narrow') { camera.fov = 50; camera.position.set(0, 7, 18.5); controls.target.set(0, 2.1, 0); }
-    else { camera.fov = asp < 1.4 ? 50 : 38; camera.position.set(0, 4.6, 16); controls.target.set(0, 2.9, 0); }
+    if (mode === 'narrow') { camera.fov = 50; camera.position.set(0, 6.6, 17.5); controls.target.set(0, 2.0, 0); }
+    else { camera.fov = asp < 1.4 ? 50 : 38; camera.position.set(0, 4.5, 13.6); controls.target.set(0, 2.75, 0); }
     layout();
   } else if (mode === 'wide') camera.fov = asp < 1.4 ? 50 : 38;
   camera.updateProjectionMatrix();
